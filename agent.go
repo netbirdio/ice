@@ -594,6 +594,43 @@ func (a *Agent) checkKeepalive() {
 	}
 }
 
+// PingSelectedPair sends a connectivity check on the selected candidate pair
+// right away instead of waiting for the next keepalive. It reports false when
+// there is no selected pair or the agent is closed.
+func (a *Agent) PingSelectedPair() bool {
+	pinged := false
+	err := a.loop.Run(a.loop, func(_ context.Context) {
+		selectedPair := a.getSelectedPair()
+		if selectedPair == nil {
+			return
+		}
+
+		a.getSelector().PingCandidate(selectedPair.Local, selectedPair.Remote)
+		pinged = true
+	})
+
+	return err == nil && pinged
+}
+
+// SelectedPairLastReceived returns when the remote candidate of the selected
+// pair last received a packet. It reports false when there is no selected pair
+// or the agent is closed.
+func (a *Agent) SelectedPairLastReceived() (time.Time, bool) {
+	var last time.Time
+	found := false
+	err := a.loop.Run(a.loop, func(_ context.Context) {
+		selectedPair := a.getSelectedPair()
+		if selectedPair == nil {
+			return
+		}
+
+		last = selectedPair.Remote.LastReceived()
+		found = true
+	})
+
+	return last, err == nil && found
+}
+
 // AddRemoteCandidate adds a new remote candidate.
 func (a *Agent) AddRemoteCandidate(cand Candidate) error {
 	if cand == nil {
